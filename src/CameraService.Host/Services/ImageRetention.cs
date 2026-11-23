@@ -23,8 +23,6 @@ public sealed class ImageRetention : ISchedulerJob
     // Free space of a drive, null when it is unknown
     private readonly Func<string, long?> getFreeSpace;
 
-    private int running;
-
     public ImageRetention(ILogger<ImageRetention> log, LocalTimeProvider timeProvider, RetentionSetting setting, CameraManager manager)
         : this(log, timeProvider, setting, manager, SnapshotStorage.GetFreeSpace)
     {
@@ -41,22 +39,9 @@ public sealed class ImageRetention : ISchedulerJob
 
     public async ValueTask ExecuteAsync(DateTimeOffset time, CancellationToken cancellationToken)
     {
-        // The run at the start and the scheduled one may overlap
-        if (Interlocked.Exchange(ref running, 1) != 0)
-        {
-            return;
-        }
-
-        try
-        {
-            var today = DateOnly.FromDateTime(timeProvider.ToLocal(time).DateTime);
-            // Deleting many files takes a while, the scheduler is not blocked by it
-            await Task.Run(() => Run(today, cancellationToken), cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            Volatile.Write(ref running, 0);
-        }
+        var today = DateOnly.FromDateTime(timeProvider.ToLocal(time).DateTime);
+        // Deleting many files takes a while, the scheduler is not blocked by it
+        await Task.Run(() => Run(today, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     private void Run(DateOnly today, CancellationToken cancellationToken)

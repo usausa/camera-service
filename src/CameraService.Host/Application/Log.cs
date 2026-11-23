@@ -106,9 +106,6 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Debug, Message = "Snapshot saved. id=[{id}], path=[{path}], size=[{size}], elapsed=[{elapsed:F0}ms]")]
     public static partial void DebugSnapshotSaved(this ILogger logger, string id, string path, int size, double elapsed);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Snapshot skipped while the previous one runs. id=[{id}], time=[{time}]")]
-    public static partial void DebugSnapshotSkipped(this ILogger logger, string id, DateTimeOffset time);
-
     [LoggerMessage(Level = LogLevel.Warning, Message = "Snapshot failed. id=[{id}], message=[{message}]")]
     public static partial void WarnSnapshotFailed(this ILogger logger, Exception? ex, string id, string message);
 

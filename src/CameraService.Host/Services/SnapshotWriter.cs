@@ -45,8 +45,6 @@ public sealed class SnapshotWriter : ISchedulerJob, IDisposable
     // UTC ticks of the scheduled time of the last run
     private long lastRunTicks;
 
-    private int running;
-
     private int failures;
 
     private long savedCount;
@@ -159,25 +157,11 @@ public sealed class SnapshotWriter : ISchedulerJob, IDisposable
 
     public async ValueTask ExecuteAsync(DateTimeOffset time, CancellationToken cancellationToken)
     {
-        // Skipped while the previous run waits for the camera
-        if (Interlocked.Exchange(ref running, 1) != 0)
-        {
-            log.DebugSnapshotSkipped(Id, time);
-            return;
-        }
-
-        try
-        {
-            // Before the lease is taken: a Prepare for this run that comes later sees it
-            var scheduled = GetScheduledTime(schedule, time);
-            Volatile.Write(ref lastRunTicks, scheduled.UtcTicks);
-            using var lease = Interlocked.Exchange(ref preparedLease, null) ?? channel.Acquire();
-            await SaveAsync(scheduled, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            Volatile.Write(ref running, 0);
-        }
+        // Before the lease is taken: a Prepare for this run that comes later sees it
+        var scheduled = GetScheduledTime(schedule, time);
+        Volatile.Write(ref lastRunTicks, scheduled.UtcTicks);
+        using var lease = Interlocked.Exchange(ref preparedLease, null) ?? channel.Acquire();
+        await SaveAsync(scheduled, cancellationToken).ConfigureAwait(false);
     }
 
     // The last time of the schedule at or before the time of the run

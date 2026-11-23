@@ -44,7 +44,6 @@ public sealed class ScheduleWorker : BackgroundService
         var scheduler = new JobScheduler(timeProvider);
         scheduler.JobError += OnJobError;
         var snapshots = new List<(SnapshotWriter Writer, IJobHandle Handle)>();
-        Task? startup = null;
         try
         {
             foreach (var camera in manager.Cameras)
@@ -52,11 +51,11 @@ public sealed class ScheduleWorker : BackgroundService
                 if (camera.Snapshot is { } writer)
                 {
                     writer.CheckFolder();
-                    snapshots.Add((writer, scheduler.AddJob(writer.Schedule, writer, "snapshot-" + camera.Id, MisfirePolicy.Skip)));
+                    snapshots.Add((writer, scheduler.AddJob(writer.Schedule, writer, "snapshot-" + camera.Id, MisfirePolicy.Skip, concurrencyPolicy: ConcurrencyPolicy.Skip)));
                 }
             }
 
-            scheduler.AddJob(retentionSetting.Schedule, retention, RetentionJobName, MisfirePolicy.Skip);
+            var retentionHandle = scheduler.AddJob(retentionSetting.Schedule, retention, RetentionJobName, MisfirePolicy.Skip, concurrencyPolicy: ConcurrencyPolicy.Skip);
             await scheduler.StartAsync().ConfigureAwait(false);
             foreach (var handle in scheduler.JobHandles)
             {
@@ -64,7 +63,7 @@ public sealed class ScheduleWorker : BackgroundService
             }
 
             // The images that expired while the service was stopped
-            startup = RunRetentionAsync(stoppingToken);
+            retentionHandle.Trigger();
 
             using var timer = new PeriodicTimer(PrepareInterval);
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
@@ -92,27 +91,6 @@ public sealed class ScheduleWorker : BackgroundService
             {
                 writer.ReleasePrepared();
             }
-
-            if (startup is not null)
-            {
-                await startup.ConfigureAwait(false);
-            }
-        }
-    }
-
-    private async Task RunRetentionAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await retention.ExecuteAsync(timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Stopping
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            log.ErrorJobFailed(ex, RetentionJobName);
         }
     }
 
