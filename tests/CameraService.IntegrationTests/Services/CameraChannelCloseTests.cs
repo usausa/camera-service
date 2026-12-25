@@ -19,7 +19,7 @@ public sealed class CameraChannelCloseTests
             // Act
             first.Fail();
             await ServiceTestServer.WaitUntilAsync(() => server.Channel.State == CameraState.Failed, cancellationToken).ConfigureAwait(true);
-            await ServiceTestServer.WaitUntilAsync(() => (server.Camera.CreatedCount == 2) && !server.Channel.IsFailing, cancellationToken).ConfigureAwait(true);
+            await ServiceTestServer.WaitUntilAsync(() => (server.Camera.CreatedCount == 2) && (server.Channel.State == CameraState.Open) && !server.Channel.IsFailing, cancellationToken).ConfigureAwait(true);
 
             // Assert
             Assert.True(first.IsDisposed);
@@ -38,7 +38,7 @@ public sealed class CameraChannelCloseTests
             capture.CloseFails = true;
 
             // Act
-            await ServiceTestServer.WaitUntilAsync(() => server.Channel.State != CameraState.Open, cancellationToken).ConfigureAwait(true);
+            await ServiceTestServer.WaitUntilAsync(() => server.Channel.State is CameraState.Closed or CameraState.Failed, cancellationToken).ConfigureAwait(true);
 
             // Assert
             Assert.True(capture.IsDisposed);

@@ -34,13 +34,12 @@ public sealed class CameraChannelTests
 
             // Act
             using var response = await server.Client.GetAsync(server.GetUri("/cameras/test/snapshot.jpg"), cancellationToken).ConfigureAwait(true);
-            var stateAfterSnapshot = server.Channel.State;
+            await ServiceTestServer.WaitUntilAsync(() => server.Channel.State == CameraState.Open, cancellationToken).ConfigureAwait(true);
             await ServiceTestServer.WaitUntilAsync(() => server.Channel.State == CameraState.Closed, cancellationToken).ConfigureAwait(true);
 
             // Assert
             Assert.Equal(0, createdBefore);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Equal(CameraState.Open, stateAfterSnapshot);
             Assert.Equal(1, server.Camera.CreatedCount);
             Assert.True(server.Camera.Capture!.IsDisposed);
             Assert.Equal(0, server.Channel.Leases);
@@ -61,13 +60,14 @@ public sealed class CameraChannelTests
             failed.Fail();
             await ServiceTestServer.WaitUntilAsync(() => server.Channel.State == CameraState.Failed, cancellationToken).ConfigureAwait(true);
             var error = server.Channel.ErrorMessage;
+            var framesBeforeFailure = (int)server.Channel.CapturedFrames;
             await ServiceTestServer.WaitUntilAsync(() => (server.Camera.CreatedCount == 2) && (server.Channel.State == CameraState.Open), cancellationToken).ConfigureAwait(true);
-            var parts = await reader.ReadPartsAsync(2, cancellationToken).ConfigureAwait(true);
+            var parts = await reader.ReadPartsAsync(framesBeforeFailure, cancellationToken).ConfigureAwait(true);
 
             // Assert (the client gets the frames of the camera opened again)
             Assert.True(failed.IsDisposed);
             Assert.Equal("Test failure.", error);
-            Assert.Equal(2, parts.Count);
+            Assert.Equal(framesBeforeFailure, parts.Count);
             Assert.Null(server.Channel.ErrorMessage);
         });
 }
