@@ -17,6 +17,9 @@ internal sealed class TestJpegEncoderFactory : IJpegEncoderFactory
         set => Volatile.Write(ref failures, value);
     }
 
+    // The encoders wait for it, after IsEncoding is set
+    public ManualResetEventSlim? EncodeHold { get; set; }
+
     public IReadOnlyList<TestJpegEncoder> Encoders => [.. encoders];
 
     public IJpegEncoder Create(int quality)
@@ -33,6 +36,8 @@ internal sealed class TestJpegEncoder : IJpegEncoder
 {
     private readonly TestJpegEncoderFactory factory;
 
+    public bool IsEncoding { get; private set; }
+
     public bool IsDisposed { get; private set; }
 
     public TestJpegEncoder(TestJpegEncoderFactory factory)
@@ -46,6 +51,8 @@ internal sealed class TestJpegEncoder : IJpegEncoder
 
     public bool TryEncodeNv12(ReadOnlySpan<byte> y, int yStride, ReadOnlySpan<byte> uv, int uvStride, int width, int height, Span<byte> destination, out int written)
     {
+        IsEncoding = true;
+        factory.EncodeHold?.Wait();
         if (factory.TakeFailure())
         {
             throw new InvalidOperationException("Test encode failure.");

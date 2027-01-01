@@ -190,7 +190,7 @@ public sealed class CameraChannel : IAsyncDisposable
                 }
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Not a failure known to come from a camera, tried again in the same way so that the camera does not stay in a step
             log.ErrorCameraStepFailed(ex, Id);
@@ -378,7 +378,17 @@ public sealed class CameraChannel : IAsyncDisposable
             return;
         }
 
-        FrameCaptured?.Invoke(this, e);
+        foreach (var handler in Delegate.EnumerateInvocationList(FrameCaptured))
+        {
+            try
+            {
+                handler(this, e);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                log.ErrorFrameSubscriberFailed(exception, Id);
+            }
+        }
     }
 
     // Closed and opened again by the next step

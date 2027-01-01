@@ -187,8 +187,8 @@ internal unsafe ref struct NativeFrame
         PixelFormat = FormatHelper.FromBitmapPixelFormat((BitmapPixelFormat)pixelFormat);
         Width = width;
         Height = height;
-        Plane0 = new FramePlane(plane0.StartIndex, plane0.Width, plane0.Height, plane0.Stride);
-        Plane1 = planeCount > 1 ? new FramePlane(plane1.StartIndex, plane1.Width, plane1.Height, plane1.Stride) : default;
+        Plane0 = new FramePlane(plane0.StartIndex, plane0.Height, plane0.Stride);
+        Plane1 = planeCount > 1 ? new FramePlane(plane1.StartIndex, plane1.Height, plane1.Stride) : default;
     }
 
     private static int Invoke(IntPtr pointer, int slot, IntPtr* value) =>

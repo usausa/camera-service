@@ -1,12 +1,14 @@
 namespace CameraService.Host.Settings;
 
 using CameraService.Core;
+using CameraService.Host.Testing;
+using CameraService.Platform.Windows;
 
 using Microsoft.Extensions.Options;
 
 public sealed class CameraDeviceSettingValidatorTests
 {
-    private readonly CameraDeviceSettingValidator validator = new(Options.Create(new StorageSetting()));
+    private readonly CameraDeviceSettingValidator validator = new(Options.Create(new StorageSetting()), new TestCameraProvider());
 
     [Fact]
     public void ValidCamerasPass()
@@ -74,6 +76,22 @@ public sealed class CameraDeviceSettingValidatorTests
 
         // Assert
         Assert.True(result.Failed);
+    }
+
+    [Fact]
+    public void MjpegFailsOnWindows()
+    {
+        // Arrange
+        var windowsValidator = new CameraDeviceSettingValidator(Options.Create(new StorageSetting()), new WindowsCameraProvider());
+        var camera = Camera("front");
+        camera.Format = VideoPixelFormat.Mjpeg;
+
+        // Act
+        var result = windowsValidator.Validate(null, [camera]);
+
+        // Assert
+        Assert.True(result.Failed);
+        Assert.Contains("MJPEG", result.FailureMessage, StringComparison.Ordinal);
     }
 
     [Theory]

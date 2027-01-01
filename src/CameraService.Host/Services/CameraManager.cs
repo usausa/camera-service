@@ -88,26 +88,19 @@ public sealed class CameraManager : IHostedService, IAsyncDisposable
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        if (timer is not null)
+        var timerStop = timer is null ? Task.CompletedTask : timer.DisposeAsync().AsTask();
+        var stops = cameras.Select(static camera => camera.Channel.StopAsync()).Append(timerStop);
+        try
         {
-            await timer.DisposeAsync().ConfigureAwait(false);
-        }
-
-        foreach (var camera in cameras)
-        {
-            await camera.Channel.StopAsync().ConfigureAwait(false);
-        }
-
-        if (enumerationTask is not null)
-        {
-            try
+            await Task.WhenAll(stops).WaitAsync(cancellationToken).ConfigureAwait(false);
+            if (enumerationTask is not null)
             {
                 await enumerationTask.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
-            {
-                // A search for the devices that hangs does not keep the service from stopping
-            }
+        }
+        catch (OperationCanceledException)
+        {
+            // A camera or a search for the devices that hangs does not keep the service from stopping
         }
     }
 

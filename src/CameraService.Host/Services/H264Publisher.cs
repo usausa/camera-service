@@ -285,7 +285,7 @@ public sealed class H264Publisher : IAsyncDisposable
                 }
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             log.ErrorH264EncoderCreateFailed(ex, channel.Id, width, height);
             lock (encoderSync)

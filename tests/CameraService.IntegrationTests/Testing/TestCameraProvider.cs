@@ -1,5 +1,6 @@
 namespace CameraService.Host.Testing;
 
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
@@ -41,8 +42,12 @@ internal sealed class TestCameraProvider : ICameraProvider
 
     private int createAttempts;
 
+    public bool SupportsMjpeg => true;
+
     // The capture created last (null while no camera has been opened)
     public TestCapture? Capture => Volatile.Read(ref capture);
+
+    public ConcurrentQueue<TestCapture> Captures { get; } = new();
 
     // Number of the captures created (each open of the camera creates one)
     public int CreatedCount => Volatile.Read(ref createdCount);
@@ -80,6 +85,7 @@ internal sealed class TestCameraProvider : ICameraProvider
         }
 
         var created = new TestCapture();
+        Captures.Enqueue(created);
         if (SendsNoFrames)
         {
             created.Pause();
@@ -123,6 +129,10 @@ internal sealed class TestCapture : IVideoCapture
     // Closing throws after the capture is released, as a capture whose device was removed
     public bool CloseFails { get; set; }
 
+    public Task DisposeHold { get; set; } = Task.CompletedTask;
+
+    public bool DisposeStarted { get; private set; }
+
     // Starting raises the failure and throws, as a capture whose device cannot start
     public bool StartFails { get; set; }
 
@@ -138,10 +148,15 @@ internal sealed class TestCapture : IVideoCapture
         stopRequested.Dispose();
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
+        DisposeStarted = true;
+        await DisposeHold.ConfigureAwait(false);
         Dispose();
-        return CloseFails ? ValueTask.FromException(new InvalidOperationException("Test close failure.")) : ValueTask.CompletedTask;
+        if (CloseFails)
+        {
+            throw new InvalidOperationException("Test close failure.");
+        }
     }
 
     public Task OpenAsync(VideoFormat format)
@@ -193,7 +208,7 @@ internal sealed class TestCapture : IVideoCapture
         var pointer = Marshal.UnsafeAddrOfPinnedArrayElement(buffer, 0);
         var mjpeg = Format.PixelFormat == VideoPixelFormat.Mjpeg;
         var range = mjpeg ? VideoColorRange.Full : VideoColorRange.Limited;
-        var plane = mjpeg ? default : new FramePlane(0, Format.Width, Format.Height, Format.Width * 2);
+        var plane = mjpeg ? default : new FramePlane(0, Format.Height, Format.Width * 2);
         var interval = Stopwatch.Frequency / Format.FrameRate;
         var start = Stopwatch.GetTimestamp();
         long sequence = 0;

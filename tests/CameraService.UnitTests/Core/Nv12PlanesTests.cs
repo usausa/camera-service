@@ -20,7 +20,7 @@ public sealed class Nv12PlanesTests
             source[i + 1] = 128;
         }
 
-        var frame = CreateFrame(source, VideoPixelFormat.Yuy2, VideoColorRange.Limited, new FramePlane(0, Width, Height, Width * 2), default);
+        var frame = CreateFrame(source, VideoPixelFormat.Yuy2, VideoColorRange.Limited, new FramePlane(0, Height, Width * 2), default);
         var planes = new Nv12Planes();
 
         // Act
@@ -39,7 +39,7 @@ public sealed class Nv12PlanesTests
     {
         // Arrange
         var source = GC.AllocateArray<byte>(Width * Height * 3 / 2, true);
-        var frame = CreateFrame(source, VideoPixelFormat.Nv12, VideoColorRange.Full, new FramePlane(0, Width, Height, Width), new FramePlane(Width * Height, Width, Height / 2, Width));
+        var frame = CreateFrame(source, VideoPixelFormat.Nv12, VideoColorRange.Full, new FramePlane(0, Height, Width), new FramePlane(Width * Height, Height / 2, Width));
         var planes = new Nv12Planes();
 
         // Act
@@ -56,7 +56,7 @@ public sealed class Nv12PlanesTests
     {
         // Arrange
         var source = GC.AllocateArray<byte>(Width * Height * 4, true);
-        var frame = CreateFrame(source, VideoPixelFormat.Bgra8, VideoColorRange.Unknown, new FramePlane(0, Width, Height, Width * 4), default);
+        var frame = CreateFrame(source, VideoPixelFormat.Bgra8, VideoColorRange.Unknown, new FramePlane(0, Height, Width * 4), default);
         var planes = new Nv12Planes();
 
         // Act

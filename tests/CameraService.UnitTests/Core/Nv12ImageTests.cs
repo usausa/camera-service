@@ -19,7 +19,7 @@ public sealed class Nv12ImageTests
             source[i + 1] = 128;
         }
 
-        var frame = CreateFrame(source, VideoPixelFormat.Yuy2, VideoColorRange.Limited, new FramePlane(0, Width, Height, Width * 2), default);
+        var frame = CreateFrame(source, VideoPixelFormat.Yuy2, VideoColorRange.Limited, new FramePlane(0, Height, Width * 2), default);
 
         // Act
         using var image = Nv12Image.FromFrame(in frame);
@@ -37,7 +37,7 @@ public sealed class Nv12ImageTests
         // Arrange
         var source = GC.AllocateArray<byte>(Width * Height * 3 / 2, true);
         TestData.CreateRandom(source.Length, 1).CopyTo(source, 0);
-        var frame = CreateFrame(source, VideoPixelFormat.Nv12, VideoColorRange.Full, new FramePlane(0, Width, Height, Width), new FramePlane(Width * Height, Width, Height / 2, Width));
+        var frame = CreateFrame(source, VideoPixelFormat.Nv12, VideoColorRange.Full, new FramePlane(0, Height, Width), new FramePlane(Width * Height, Height / 2, Width));
 
         // Act (the image is drawn on, the frame must not change)
         using var image = Nv12Image.FromFrame(in frame);
@@ -54,7 +54,7 @@ public sealed class Nv12ImageTests
     {
         // Arrange
         var source = GC.AllocateArray<byte>(Width * Height * 4, true);
-        var frame = CreateFrame(source, VideoPixelFormat.Bgra8, VideoColorRange.Unknown, new FramePlane(0, Width, Height, Width * 4), default);
+        var frame = CreateFrame(source, VideoPixelFormat.Bgra8, VideoColorRange.Unknown, new FramePlane(0, Height, Width * 4), default);
 
         // Act
         using var image = Nv12Image.FromFrame(in frame);

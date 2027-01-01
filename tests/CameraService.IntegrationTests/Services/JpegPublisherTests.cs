@@ -62,6 +62,33 @@ public sealed class JpegPublisherTests : IAsyncDisposable
         Assert.Equal(0, publisher.EncodedFrames);
     }
 
+    [Fact(Timeout = TestTimeout)]
+    public async Task DisposeWaitsForFrame()
+    {
+        // Arrange (a frame is being encoded)
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var hold = new ManualResetEventSlim();
+        factory.EncodeHold = hold;
+        using var publisher = CreatePublisher(TimeSpan.FromMinutes(1));
+        using var lease = channel.Acquire();
+        using var client = publisher.Hub.Subscribe(cancellationToken);
+        await ServiceTestServer.WaitUntilAsync(() => factory.Encoders is [{ IsEncoding: true }], cancellationToken).ConfigureAwait(true);
+        var encoder = factory.Encoders[0];
+
+        // Act
+        var disposing = Task.Run(publisher.Dispose, cancellationToken);
+        await Task.Delay(TimeSpan.FromMilliseconds(300), cancellationToken).ConfigureAwait(true);
+        var waited = !disposing.IsCompleted;
+        var disposedWhileEncoding = encoder.IsDisposed;
+        hold.Set();
+        await disposing.ConfigureAwait(true);
+
+        // Assert
+        Assert.True(waited);
+        Assert.False(disposedWhileEncoding);
+        Assert.True(encoder.IsDisposed);
+    }
+
     // The JPEG of the camera is sent as it is
     [Fact(Timeout = TestTimeout)]
     public async Task MjpegIsNotEncoded()

@@ -35,7 +35,7 @@ public sealed class VideoCaptureTests
     public void MjpegHasNoPlanes()
     {
         // Act (a JPEG of each frame)
-        var (plane0, plane1) = VideoCapture.GetPlanes(VideoPixelFormat.Mjpeg, 1280, 720, 0);
+        var (plane0, plane1) = VideoCapture.GetPlanes(VideoPixelFormat.Mjpeg, 720, 0);
 
         // Assert
         Assert.Equal(default, plane0);
@@ -46,10 +46,10 @@ public sealed class VideoCaptureTests
     public void Yuy2HasOnePlane()
     {
         // Act (the driver pads the lines)
-        var (plane0, plane1) = VideoCapture.GetPlanes(VideoPixelFormat.Yuy2, 640, 480, 1344);
+        var (plane0, plane1) = VideoCapture.GetPlanes(VideoPixelFormat.Yuy2, 480, 1344);
 
         // Assert
-        Assert.Equal(new FramePlane(0, 640, 480, 1344), plane0);
+        Assert.Equal(new FramePlane(0, 480, 1344), plane0);
         Assert.Equal(default, plane1);
     }
 
@@ -57,11 +57,11 @@ public sealed class VideoCaptureTests
     public void ChromaOfNv12FollowsLuma()
     {
         // Act
-        var (plane0, plane1) = VideoCapture.GetPlanes(VideoPixelFormat.Nv12, 1280, 721, 1344);
+        var (plane0, plane1) = VideoCapture.GetPlanes(VideoPixelFormat.Nv12, 721, 1344);
 
         // Assert
-        Assert.Equal(new FramePlane(0, 1280, 721, 1344), plane0);
-        Assert.Equal(new FramePlane(1344 * 721, 1280, 361, 1344), plane1);
+        Assert.Equal(new FramePlane(0, 721, 1344), plane0);
+        Assert.Equal(new FramePlane(1344 * 721, 361, 1344), plane1);
     }
 
     [Theory]

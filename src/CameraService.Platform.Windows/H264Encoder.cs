@@ -326,12 +326,14 @@ public sealed unsafe class H264Encoder : IH264Encoder
 
     private void Run()
     {
-        var initialized = MediaFoundation.CoInitializeEx(IntPtr.Zero, MediaFoundation.CoInitMultithreaded) >= 0;
-        var startup = MediaFoundation.MFStartup(MediaFoundation.Version, MediaFoundation.StartupLite) >= 0;
+        var initialized = false;
+        var startup = false;
         try
         {
             try
             {
+                initialized = MediaFoundation.CoInitializeEx(IntPtr.Zero, MediaFoundation.CoInitMultithreaded) >= 0;
+                startup = MediaFoundation.MFStartup(MediaFoundation.Version, MediaFoundation.StartupLite) >= 0;
                 if (!startup)
                 {
                     throw new InvalidOperationException("Media Foundation is not available.");
@@ -339,7 +341,7 @@ public sealed unsafe class H264Encoder : IH264Encoder
 
                 Initialize();
             }
-            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 failure = ex;
                 return;
@@ -357,6 +359,10 @@ public sealed unsafe class H264Encoder : IH264Encoder
             {
                 RunSync();
             }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Fault(ex.HResult);
         }
         finally
         {

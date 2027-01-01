@@ -29,7 +29,7 @@ The specifications of the cameras first, then those of the application. For inst
 - A save leases the camera `WarmupTime` + 2 seconds before its time
 - A still image or a save waits up to `WarmupTime` + 10 seconds for a frame, then fails (still image: 503)
 - The steps (open, close, retry, frame watchdog) run one at a time on a 0.5-second timer
-- Device search, open and close are cut off after 15 seconds. A close always releases the camera
+- Device search, open and close are cut off after 15 seconds. Windows releases the camera also when closing fails. Linux cannot release it while the capture thread does not stop: restart the service if reopening keeps failing
 
 ### ⚠️ Failures
 
@@ -135,7 +135,7 @@ Schedules are cron expressions in the local time. A missed run is skipped.
 1. Lease the camera
 2. Copy the first frame captured at the scheduled time or later as full range NV12 (MJPEG: the JPEG, decoded by the job)
 3. Burn in the capture time, encode with `Snapshot:Quality`
-4. Write a `.tmp` file, replace `{folder}/yyyyMMdd/HHmmss.jpg`
+4. Write a `.tmp` file, rename it to `{folder}/yyyyMMdd/HHmmss.jpg` (fails when the name exists)
 5. Return the lease
 
 - Timestamp: own 7-dot bitmap font, white with a black outline, neutral chroma under both, margin of `Scale` × 4 dots, cut at the image edge

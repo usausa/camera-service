@@ -4,6 +4,8 @@ using System.Net;
 
 using CameraService.Host.Testing;
 
+using Microsoft.Extensions.Logging;
+
 // The test server sets the idle time and the frame timeout to 1 second (the first retry is 5 seconds after a failure)
 public sealed class CameraChannelTests
 {
@@ -69,5 +71,23 @@ public sealed class CameraChannelTests
             Assert.Equal("Test failure.", error);
             Assert.Equal(framesBeforeFailure, parts.Count);
             Assert.Null(server.Channel.ErrorMessage);
+        });
+
+    [Fact]
+    public Task FailedSubscriberDoesNotStopOthers() =>
+        ServiceTestServer.RunAsync(null, static async (server, cancellationToken) =>
+        {
+            // Arrange
+            var received = 0;
+            server.Channel.FrameCaptured += static (_, _) => throw new InvalidOperationException("Test subscriber failure.");
+            server.Channel.FrameCaptured += (_, _) => Interlocked.Increment(ref received);
+
+            // Act
+            using var lease = server.Channel.Acquire();
+            await ServiceTestServer.WaitUntilAsync(() => Volatile.Read(ref received) > 0, cancellationToken).ConfigureAwait(true);
+
+            // Assert
+            Assert.Equal(CameraState.Open, server.Channel.State);
+            Assert.Contains(server.Logs.Entries, static x => (x.Level == LogLevel.Error) && (x.Message == "Frame subscriber failed. id=[test]"));
         });
 }

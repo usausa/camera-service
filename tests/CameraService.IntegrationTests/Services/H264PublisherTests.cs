@@ -191,6 +191,29 @@ public sealed class H264PublisherTests : IAsyncDisposable
         Assert.Null(publisher.ErrorMessage);
     }
 
+    [Theory(Timeout = TestTimeout)]
+    [InlineData(typeof(NotSupportedException))]
+    [InlineData(typeof(DllNotFoundException))]
+    [InlineData(typeof(TaskCanceledException))]
+    public async Task UnexpectedExceptionIsHandledAsFailure(Type exceptionType)
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var exception = (Exception)Activator.CreateInstance(exceptionType)!;
+        factory.CreateException = exception;
+        await using var publisher = CreatePublisher(LongTime, LongTime);
+        using var lease = channel.Acquire();
+        using var client = publisher.Hub.Subscribe(cancellationToken);
+
+        // Act
+        await WaitForErrorAsync(publisher, cancellationToken).ConfigureAwait(true);
+        await Task.Delay(TimeSpan.FromMilliseconds(300), cancellationToken).ConfigureAwait(true);
+
+        // Assert
+        Assert.Equal(exception.Message, publisher.ErrorMessage);
+        Assert.Equal(1, factory.Attempts);
+    }
+
     private static Task WaitForEncoderAsync(H264Publisher publisher, CancellationToken cancellationToken) =>
         ServiceTestServer.WaitUntilAsync(() => publisher.EncoderName is not null, cancellationToken);
 

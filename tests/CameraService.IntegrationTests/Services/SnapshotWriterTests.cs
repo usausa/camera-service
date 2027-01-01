@@ -185,6 +185,30 @@ public sealed class SnapshotWriterTests
                 server.Snapshot.ReleasePrepared();
             });
 
+    // The same local time comes twice at the end of the daylight saving time
+    [Fact]
+    public Task ExistingImageIsNotOverwritten() =>
+        ServiceTestServer.RunAsync(
+            Saving(new Dictionary<string, string?> { ["Cameras:0:Snapshot:Schedule"] = OnceAYear }),
+            static async (server, cancellationToken) =>
+            {
+                // Arrange
+                byte[] existing = [1, 2, 3];
+                var time = DateTimeOffset.Now;
+                await server.Snapshot.ExecuteAsync(time, cancellationToken).ConfigureAwait(true);
+                var path = server.Snapshot.LastSaved!.Path;
+                await File.WriteAllBytesAsync(path, existing, cancellationToken).ConfigureAwait(true);
+
+                // Act
+                await server.Snapshot.ExecuteAsync(time, cancellationToken).ConfigureAwait(true);
+
+                // Assert (no temporary file remains)
+                Assert.NotNull(server.Snapshot.ErrorMessage);
+                Assert.Equal(1, server.Snapshot.SavedCount);
+                Assert.Equal(existing, await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(true));
+                Assert.Equal([path], Directory.GetFiles(Path.GetDirectoryName(path)!));
+            });
+
     [Fact]
     public Task CameraOpensShortlyBeforeSave()
     {

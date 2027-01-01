@@ -70,6 +70,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "Camera sent no frame. id=[{id}], timeout=[{timeout}s]")]
     public static partial void WarnCameraFrameTimeout(this ILogger logger, string id, int timeout);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "Frame subscriber failed. id=[{id}]")]
+    public static partial void ErrorFrameSubscriberFailed(this ILogger logger, Exception ex, string id);
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Encode failed. id=[{id}]")]
     public static partial void ErrorEncodeFailed(this ILogger logger, Exception ex, string id);
 

@@ -1,7 +1,6 @@
 namespace CameraService.Host.Services;
 
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 
 using CameraService.Core;
 using CameraService.Host.Settings;
@@ -28,6 +27,10 @@ public sealed class JpegPublisher : IDisposable
     private readonly TimeSpan retryInterval;
 
     private readonly FramePool pool = new();
+
+    private readonly Lock encoderSync = new();
+
+    private bool disposed;
 
     private IJpegEncoder? encoder;
 
@@ -76,11 +79,26 @@ public sealed class JpegPublisher : IDisposable
     {
         channel.FrameCaptured -= OnFrameCaptured;
         channel.Closed -= OnClosed;
-        Release();
+        lock (encoderSync)
+        {
+            disposed = true;
+            Release();
+        }
     }
 
     // Capture thread
     private void OnFrameCaptured(object? sender, FrameCapturedEventArgs e)
+    {
+        lock (encoderSync)
+        {
+            if (!disposed)
+            {
+                EncodeFrame(e);
+            }
+        }
+    }
+
+    private void EncodeFrame(FrameCapturedEventArgs e)
     {
         if (!Hub.HasClients || ((failedTimestamp != 0) && (Stopwatch.GetElapsedTime(failedTimestamp) < retryInterval)))
         {
@@ -112,7 +130,7 @@ public sealed class JpegPublisher : IDisposable
             Interlocked.Add(ref encodedBytes, written);
             Hub.Publish(jpeg);
         }
-        catch (Exception ex) when (ex is ArgumentException or COMException or InvalidOperationException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Unexpected buffer layout or encoder error, tried again with a new encoder after the interval
             jpeg.Release();
@@ -155,7 +173,13 @@ public sealed class JpegPublisher : IDisposable
     }
 
     // After the capture is released (no frame handler runs)
-    private void OnClosed(object? sender, EventArgs e) => Release();
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        lock (encoderSync)
+        {
+            Release();
+        }
+    }
 
     private void Release()
     {

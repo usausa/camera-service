@@ -8,6 +8,7 @@ using CameraService.Host.Components;
 using CameraService.Host.Services;
 
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -147,6 +148,7 @@ internal sealed class ServiceTestServer : IAsyncDisposable
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.ConfigureHttp();
         builder.ConfigureBlazor();
+        builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
         builder.ConfigureHealth();
         builder.ConfigureComponents();
         // Replaces the cameras of the platform (the last registration is used)

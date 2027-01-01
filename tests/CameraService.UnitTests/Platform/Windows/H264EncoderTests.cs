@@ -1,5 +1,8 @@
 namespace CameraService.Platform.Windows;
 
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
 using CameraService.Core;
 
 public sealed class H264EncoderTests
@@ -14,7 +17,11 @@ public sealed class H264EncoderTests
 
     private const long FrameDuration = 333_333;
 
+    private const string MissingLibraryVariable = "CAMERA_SERVICE_TEST_MISSING_MFPLAT";
+
     private static readonly TimeSpan OutputTimeout = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(20);
 
     private static readonly byte[] StartCode = [0, 0, 0, 1];
 
@@ -73,6 +80,33 @@ public sealed class H264EncoderTests
 
         // Act and Assert
         Assert.Throws<ArgumentException>(() => encoder.EncodeYuy2(new byte[(Width * 2 * Height) - 1], Width * 2, 0));
+    }
+
+    // Run again in a process of its own: an exception on the encoder thread ends the process, and the resolver is set once for a process
+    [Fact]
+    public async Task ThrowsWhenMediaFoundationIsMissing()
+    {
+        if (Environment.GetEnvironmentVariable(MissingLibraryVariable) is not null)
+        {
+            NativeLibrary.SetDllImportResolver(typeof(H264Encoder).Assembly, static (name, _, _) =>
+                name == "mfplat.dll" ? throw new DllNotFoundException(name) : IntPtr.Zero);
+            Assert.Throws<DllNotFoundException>(() => new H264Encoder(new H264EncoderOptions { Width = Width, Height = Height }, static (_, _, _) => { }));
+            return;
+        }
+
+        // Act
+        var info = new ProcessStartInfo("dotnet", [typeof(H264EncoderTests).Assembly.Location, "--filter-method", $"{typeof(H264EncoderTests).FullName}.{nameof(ThrowsWhenMediaFoundationIsMissing)}"])
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            Environment = { [MissingLibraryVariable] = "1" }
+        };
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(ProcessTimeout);
+        var result = await Process.RunAndCaptureTextAsync(info, timeout.Token).ConfigureAwait(true);
+
+        // Assert
+        Assert.True(result.ExitStatus.ExitCode == 0, result.StandardOutput + result.StandardError);
     }
 
     //--------------------------------------------------------------------------------

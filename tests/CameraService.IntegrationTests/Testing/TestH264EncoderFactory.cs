@@ -11,6 +11,8 @@ internal sealed class TestH264EncoderFactory : IH264EncoderFactory
 
     public bool Fails { get; set; }
 
+    public Exception? CreateException { get; set; }
+
     // The encoders stop working with the first frame
     public bool Faults { get; set; }
 
@@ -29,6 +31,10 @@ internal sealed class TestH264EncoderFactory : IH264EncoderFactory
     {
         Interlocked.Increment(ref attempts);
         CreateHold?.Wait();
+        if (CreateException is not null)
+        {
+            throw CreateException;
+        }
         if (Fails)
         {
             throw new InvalidOperationException(CreateError);

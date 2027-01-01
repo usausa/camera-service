@@ -7,9 +7,12 @@ public sealed class CameraDeviceSettingValidator : IValidateOptions<List<CameraD
 {
     private readonly IOptions<StorageSetting> storage;
 
-    public CameraDeviceSettingValidator(IOptions<StorageSetting> storage)
+    private readonly ICameraProvider provider;
+
+    public CameraDeviceSettingValidator(IOptions<StorageSetting> storage, ICameraProvider provider)
     {
         this.storage = storage;
+        this.provider = provider;
     }
 
     public ValidateOptionsResult Validate(string? name, List<CameraDeviceSetting> options)
@@ -20,6 +23,11 @@ public sealed class CameraDeviceSettingValidator : IValidateOptions<List<CameraD
             var camera = options[i];
             var prefix = String.Create(CultureInfo.InvariantCulture, $"Cameras[{i}]");
             ValidateObject(errors, prefix, camera);
+            if ((camera.Format == VideoPixelFormat.Mjpeg) && !provider.SupportsMjpeg)
+            {
+                errors.Add($"{prefix}: MJPEG is not supported on this platform.");
+            }
+
             ValidateObject(errors, prefix + ".Snapshot", camera.Snapshot);
             ValidateObject(errors, prefix + ".Snapshot.Timestamp", camera.Snapshot.Timestamp);
         }

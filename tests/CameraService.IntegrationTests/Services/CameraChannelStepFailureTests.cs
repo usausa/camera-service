@@ -33,4 +33,20 @@ public sealed class CameraChannelStepFailureTests
             Assert.True(failing);
             Assert.Single(server.Logs.Entries, static x => (x.Level == LogLevel.Error) && x.Message.StartsWith("Camera step failed. id=[test]", StringComparison.Ordinal));
         });
+
+    [Fact]
+    public Task CanceledDeviceSearchIsHandledAsFailure() =>
+        ServiceTestServer.RunAsync(null, static async (server, cancellationToken) =>
+        {
+            // Arrange
+            server.Camera.DevicesHold = Task.FromException(new TaskCanceledException("Test device cancellation."));
+
+            // Act
+            using var lease = server.Channel.Acquire();
+            await ServiceTestServer.WaitUntilAsync(() => server.Channel.State == CameraState.Failed, cancellationToken).ConfigureAwait(true);
+
+            // Assert
+            Assert.Equal("Test device cancellation.", server.Channel.ErrorMessage);
+            Assert.True(server.Channel.IsFailing);
+        });
 }

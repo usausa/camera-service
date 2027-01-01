@@ -1,3 +1,3 @@
 namespace CameraService.Core;
 
-public readonly record struct FramePlane(int Offset, int Width, int Height, int Stride);
+public readonly record struct FramePlane(int Offset, int Height, int Stride);

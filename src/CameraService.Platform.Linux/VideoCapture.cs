@@ -60,11 +60,11 @@ public sealed class VideoCapture : IVideoCapture
     };
 
     // YUYV has one plane, NV12 the luma and then the interleaved chroma, both with the stride of the driver. MJPEG has no planes.
-    internal static (FramePlane Plane0, FramePlane Plane1) GetPlanes(VideoPixelFormat format, int width, int height, int stride) => format switch
+    internal static (FramePlane Plane0, FramePlane Plane1) GetPlanes(VideoPixelFormat format, int height, int stride) => format switch
     {
-        VideoPixelFormat.Nv12 => (new FramePlane(0, width, height, stride), new FramePlane(stride * height, width, (height + 1) / 2, stride)),
+        VideoPixelFormat.Nv12 => (new FramePlane(0, height, stride), new FramePlane(stride * height, (height + 1) / 2, stride)),
         VideoPixelFormat.Mjpeg => (default, default),
-        _ => (new FramePlane(0, width, height, stride), default)
+        _ => (new FramePlane(0, height, stride), default)
     };
 
     // The time the driver gave the frame (the monotonic clock, as CaptureClock), or the arrival when the time is not on that clock
@@ -100,7 +100,7 @@ public sealed class VideoCapture : IVideoCapture
             colorRange = pixelFormat == VideoPixelFormat.Mjpeg ? VideoColorRange.Full : VideoColorRange.Limited;
             width = created.Width;
             height = created.Height;
-            (plane0, plane1) = GetPlanes(pixelFormat, width, height, created.BytesPerLine);
+            (plane0, plane1) = GetPlanes(pixelFormat, height, created.BytesPerLine);
             created.FrameCaptured += OnFrameCaptured;
             created.CaptureFailed += OnCaptureFailed;
             capture = created;

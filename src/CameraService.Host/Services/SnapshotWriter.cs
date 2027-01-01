@@ -289,8 +289,17 @@ public sealed class SnapshotWriter : ISchedulerJob, IDisposable
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, SnapshotStorage.GetFileName(time));
         var temporary = path + TemporaryExtension;
-        await File.WriteAllBytesAsync(temporary, data, cancellationToken).ConfigureAwait(false);
-        File.Move(temporary, path, true);
+        try
+        {
+            await File.WriteAllBytesAsync(temporary, data, cancellationToken).ConfigureAwait(false);
+            File.Move(temporary, path);
+        }
+        catch
+        {
+            File.Delete(temporary);
+            throw;
+        }
+
         return path;
     }
 
